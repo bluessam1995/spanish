@@ -29,7 +29,7 @@
   <header>
     <div>
       <h2 style="margin:0;">🇪🇸 스페인어 일상회화 발음 연습기</h2>
-      <small>0.5배속 / 정배속 듣기 · 내 음성 녹음 및 재생 · 발음 인식 피드백 · 수정판 v8</small>
+      <small>0.5배속 / 정배속 듣기 · 내 음성 녹음 및 재생 · 발음 인식 피드백 · 수정판 v9</small>
     </div>
     <div id="progressBadge" class="badge">문장 1 / 300</div>
   </header>
@@ -39,6 +39,7 @@
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <span id="categoryLabel" class="badge">인사 및 기본 표현</span>
         <div>
+          <button id="pickBtn" class="primary">📋 문장 선택</button>
           <button id="prevBtn">◀ 이전</button>
           <button id="nextBtn">다음 ▶</button>
         </div>
@@ -64,10 +65,14 @@
       <div id="speedBox" class="feedback-box" style="display:none;"></div>
     </div>
 
-    <div class="card">
-      <h3 style="margin-top:0;">전체 300문장 목록 (클릭하여 선택)</h3>
-      <div id="sentenceList" class="sentence-list"></div>
-    </div>
+    <dialog id="picker" style="width:min(92vw,720px);border:none;border-radius:12px;padding:14px;">
+      <div style="display:flex;gap:8px;margin-bottom:8px;">
+        <select id="catSelect" style="flex:1;min-width:0;padding:8px;font-size:1rem;"></select>
+        <button id="closeBtn">닫기</button>
+      </div>
+      <input id="searchBox" type="search" placeholder="스페인어 또는 한국어 검색" style="width:100%;box-sizing:border-box;padding:8px;font-size:1rem;margin-bottom:8px;" />
+      <div id="sentenceList" class="sentence-list" style="max-height:60vh;"></div>
+    </dialog>
   </div>
 
   <script>
@@ -413,7 +418,7 @@
         const div = document.createElement("div");
         div.className = "sentence-item";
         div.innerHTML = `<span><strong>${item.id}.</strong> ${item.es} — <span style="color:#64748b;">${item.ko}</span></span><span class="badge">${item.cat}</span>`;
-        div.onclick = () => select(idx);
+        div.onclick = () => { select(idx); picker.close(); };
         sentenceList.appendChild(div);
       });
     }
@@ -443,11 +448,6 @@
       prevBtn.disabled = currentIndex === 0;
       nextBtn.disabled = currentIndex === sentences.length - 1;
       [...sentenceList.children].forEach((el, i) => el.classList.toggle("selected", i === currentIndex));
-      const el = sentenceList.children[currentIndex];
-      const top = el.offsetTop - sentenceList.offsetTop;
-      if (top < sentenceList.scrollTop || top + el.offsetHeight > sentenceList.scrollTop + sentenceList.clientHeight) {
-        sentenceList.scrollTop = top;
-      }
     }
 
     function speakSpanish(rate) {
@@ -736,6 +736,26 @@
 
     renderList();
     updateUI();
+
+    const picker = document.getElementById("picker");
+    const catSelect = document.getElementById("catSelect");
+    const searchBox = document.getElementById("searchBox");
+    catSelect.add(new Option("전체 주제 (300문장)", ""));
+    [...new Set(sentences.map(s => s.cat))].forEach(c => catSelect.add(new Option(c, c)));
+    function filterList() {
+      const q = searchBox.value.trim().toLowerCase();
+      sentences.forEach((s, i) => {
+        const show = (!catSelect.value || s.cat === catSelect.value) && (s.es + " " + s.ko).toLowerCase().includes(q);
+        sentenceList.children[i].style.display = show ? "" : "none";
+      });
+    }
+    catSelect.onchange = () => { filterList(); sentenceList.scrollTop = 0; };
+    searchBox.oninput = filterList;
+    document.getElementById("closeBtn").onclick = () => picker.close();
+    document.getElementById("pickBtn").onclick = () => {
+      picker.showModal();
+      sentenceList.children[currentIndex].scrollIntoView({ block: "nearest" });
+    };
   </script>
 </body>
 </html>
