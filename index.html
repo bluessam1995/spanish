@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>스페인어 일상회화 300문장 발음 트레이너</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; background: #f5f7fb; color: #1e293b; }
+    header { background: #1d4ed8; color: #fff; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .container { max-width: 960px; margin: 20px auto; padding: 0 16px; }
+    .card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); margin-bottom: 16px; }
+    .es-sentence { font-size: 1.6rem; font-weight: 700; color: #0f172a; margin: 8px 0; }
+    .ko-sentence { font-size: 1.1rem; color: #475569; margin-bottom: 16px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    button { border: none; border-radius: 8px; padding: 10px 14px; font-size: 0.95rem; cursor: pointer; background: #e2e8f0; color: #0f172a; font-weight: 600; }
+    button.primary { background: #2563eb; color: #fff; }
+    button.record { background: #dc2626; color: #fff; }
+    button.active-rate { background: #0f172a; color: #fff; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .feedback-box { background: #f8fafc; border-left: 4px solid #2563eb; padding: 14px; border-radius: 8px; margin-top: 12px; }
+    .sentence-list { max-height: 320px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
+    .sentence-item { padding: 10px 14px; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; }
+    .sentence-item:hover { background: #eff6ff; }
+    .sentence-item.selected { background: #dbeafe; font-weight: 600; }
+    .badge { font-size: 0.8rem; padding: 3px 8px; border-radius: 999px; background: #e2e8f0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h2 style="margin:0;">🇪🇸 스페인어 일상회화 발음 연습기</h2>
+      <small>0.5배속 / 정배속 듣기 · 내 음성 녹음 및 재생 · 발음 인식 피드백 · 수정판 v8</small>
+    </div>
+    <div id="progressBadge" class="badge">문장 1 / 300</div>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span id="categoryLabel" class="badge">인사 및 기본 표현</span>
+        <div>
+          <button id="prevBtn">◀ 이전</button>
+          <button id="nextBtn">다음 ▶</button>
+        </div>
+      </div>
+
+      <div id="esText" class="es-sentence">Hola, ¿cómo estás?</div>
+      <div id="koText" class="ko-sentence">안녕, 어떻게 지내?</div>
+
+      <div class="controls">
+        <button id="rate05Btn">0.5배속 듣기</button>
+        <button id="rate10Btn" class="active-rate">정배속(1.0x) 듣기</button>
+        <button id="recordBtn" class="record">🎙️ 따라 읽기 녹음</button>
+        <button id="evalBtn" class="primary" style="display:none;">📝 발음 평가</button>
+        <button id="playRecBtn" disabled>🔊 내 녹음 듣기</button>
+      </div>
+
+      <audio id="audioPlayback" controls style="width:100%; display:none; margin-top:8px;"></audio>
+
+      <div id="feedbackBox" class="feedback-box">
+        <strong>발음 피드백:</strong> 문장을 듣고 <strong>[따라 읽기 녹음]</strong>을 누른 뒤 소리 내어 읽어보세요.
+      </div>
+      <div style="margin-top:10px;">스페인어 음성: <select id="voiceSelect" style="max-width:100%;padding:6px;"></select><div id="voiceInfo" style="font-size:0.85rem;color:#475569;margin-top:4px;"></div></div>
+      <div id="speedBox" class="feedback-box" style="display:none;"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">전체 300문장 목록 (클릭하여 선택)</h3>
+      <div id="sentenceList" class="sentence-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const baseSentences = [
+      ["인사 및 기본 표현", "Hola, ¿cómo estás?", "안녕, 어떻게 지내?"],
+      ["인사 및 기본 표현", "Estoy bien, gracias. ¿Y tú?", "잘 지내, 고마워. 너는?"],
+      ["인사 및 기본 표현", "Mucho gusto en conocerte.", "만나서 반가워."],
+      ["인사 및 기본 표현", "¿De dónde eres?", "어디 출신이야?"],
+      ["인사 및 기본 표현", "Soy de Corea del Sur.", "나는 한국에서 왔어."],
+      ["소통 및 질문", "¿Hablas inglés?", "영어 할 줄 알아?"],
+      ["소통 및 질문", "Hablo un poco de español.", "스페인어 조금 할 줄 알아."],
+      ["소통 및 질문", "¿Puedes repetir eso más despacio, por favor?", "조금 더 천천히 다시 말해 줄 수 있어?"],
+      ["소통 및 질문", "No entiendo muy bien.", "잘 이해하지 못하겠어."],
+      ["소통 및 질문", "¿Qué significa esta palabra?", "이 단어 무슨 뜻이야?"],
+      ["이동 및 쇼핑", "Disculpa, ¿dónde está la estación?", "실례지만 역이 어디에 있어?"],
+      ["이동 및 쇼핑", "¿Cuánto cuesta esto?", "이거 얼마야?"],
+      ["식사 및 카페", "Quiero un café con leche, por favor.", "카페라떼 한 잔 주세요."],
+      ["식사 및 카페", "La cuenta, por favor.", "계산서 주세요."],
+      ["일상 및 시간", "¿A qué hora empieza la reunión?", "회의 몇 시에 시작해?"],
+      ["일상 및 시간", "Hoy hace mucho calor.", "오늘 날씨가 아주 더워."],
+      ["일상 및 시간", "Voy a llegar en diez minutos.", "10분 안에 도착할 거야."],
+      ["감정 및 대화", "¿Me ayudas con esto?", "이거 좀 도와줄래?"],
+      ["감정 및 대화", "No pasa nada, tranquila.", "괜찮아, 신경 쓰지 마."],
+      ["감정 및 대화", "¡Nos vemos mañana!", "내일 봐!"]
+    ];
+
+    const extraTemplates = [
+      ["일상 회화", "¿Puedes ayudarme hoy?", "오늘 나 좀 도와줄 수 있어?"],
+      ["일상 회화", "Me gusta mucho este lugar.", "이곳이 정말 마음에 들어."],
+      ["일상 회화", "Necesito comprar agua.", "물을 사야 해."],
+      ["일상 회화", "¿Tienes un momento libre?", "잠깐 시간 있어?"],
+      ["일상 회화", "Vuelvo enseguida.", "금방 돌아올게."]
+    ];
+
+    const moreSentences = [
+      ["인사와 소개", "Buenos días.", "좋은 아침이에요."],
+      ["인사와 소개", "Buenas tardes.", "좋은 오후예요."],
+      ["인사와 소개", "Buenas noches.", "안녕히 주무세요."],
+      ["인사와 소개", "¿Qué tal todo?", "다 잘 지내?"],
+      ["인사와 소개", "Cuánto tiempo sin verte.", "오랜만이야."],
+      ["인사와 소개", "¿Cómo te llamas?", "이름이 뭐야?"],
+      ["인사와 소개", "Me llamo Minsu.", "내 이름은 민수야."],
+      ["인사와 소개", "Encantado de conocerle.", "만나 뵙게 되어 반갑습니다."],
+      ["인사와 소개", "Igualmente.", "저도요."],
+      ["인사와 소개", "¿Cuántos años tienes?", "몇 살이야?"],
+      ["인사와 소개", "¿A qué te dedicas?", "무슨 일 해?"],
+      ["인사와 소개", "Soy profesor.", "저는 교사예요."],
+      ["인사와 소개", "Trabajo en una escuela.", "학교에서 일해요."],
+      ["인사와 소개", "Vivo en Seúl.", "서울에 살아."],
+      ["인사와 소개", "Este es mi amigo.", "이쪽은 내 친구야."],
+      ["인사와 소개", "¿Cómo te va?", "요즘 어때?"],
+      ["인사와 소개", "Todo va bien.", "다 잘되고 있어."],
+      ["인사와 소개", "Más o menos.", "그럭저럭."],
+      ["인사와 소개", "Que tengas un buen día.", "좋은 하루 보내."],
+      ["인사와 소개", "Hasta luego.", "나중에 봐."],
+      ["인사와 소개", "Hasta la próxima.", "다음에 또 봐."],
+      ["인사와 소개", "Cuídate mucho.", "몸조심해."],
+      ["인사와 소개", "Saludos a tu familia.", "가족에게 안부 전해 줘."],
+      ["인사와 소개", "Bienvenido a mi casa.", "우리 집에 온 걸 환영해."],
+      ["인사와 소개", "Me alegro de verte.", "만나서 기뻐."],
+      ["소통과 질문", "¿Cómo se dice esto en español?", "이건 스페인어로 뭐라고 해?"],
+      ["소통과 질문", "¿Puede escribirlo, por favor?", "적어 주시겠어요?"],
+      ["소통과 질문", "¿Cómo se pronuncia?", "어떻게 발음해?"],
+      ["소통과 질문", "Más despacio, por favor.", "더 천천히 부탁해요."],
+      ["소통과 질문", "¿Me entiendes?", "내 말 이해해?"],
+      ["소통과 질문", "Sí, lo entiendo.", "응, 이해해."],
+      ["소통과 질문", "No lo sé.", "몰라."],
+      ["소통과 질문", "No estoy seguro.", "잘 모르겠어."],
+      ["소통과 질문", "¿Qué quieres decir?", "무슨 말이야?"],
+      ["소통과 질문", "Tengo una pregunta.", "질문이 있어."],
+      ["소통과 질문", "¿Puedo preguntarte algo?", "뭐 좀 물어봐도 돼?"],
+      ["소통과 질문", "¿Quién es?", "누구야?"],
+      ["소통과 질문", "¿Qué es eso?", "그게 뭐야?"],
+      ["소통과 질문", "¿Por qué no?", "왜 안 돼?"],
+      ["소통과 질문", "¿Cuándo llegas?", "언제 도착해?"],
+      ["소통과 질문", "¿Dónde estás ahora?", "지금 어디야?"],
+      ["소통과 질문", "¿Cuál prefieres?", "어느 게 더 좋아?"],
+      ["소통과 질문", "¿De verdad?", "정말?"],
+      ["소통과 질문", "Claro que sí.", "물론이지."],
+      ["소통과 질문", "Por supuesto que no.", "당연히 아니지."],
+      ["소통과 질문", "Creo que sí.", "그런 것 같아."],
+      ["소통과 질문", "Tienes razón.", "네 말이 맞아."],
+      ["소통과 질문", "Estoy de acuerdo.", "동의해."],
+      ["소통과 질문", "Depende.", "상황에 따라 달라."],
+      ["소통과 질문", "Explícamelo otra vez.", "다시 설명해 줘."],
+      ["길 찾기와 교통", "¿Dónde está el baño?", "화장실이 어디예요?"],
+      ["길 찾기와 교통", "¿Cómo llego al centro?", "시내에 어떻게 가요?"],
+      ["길 찾기와 교통", "Siga todo recto.", "쭉 직진하세요."],
+      ["길 찾기와 교통", "Gire a la derecha.", "오른쪽으로 도세요."],
+      ["길 찾기와 교통", "Gire a la izquierda.", "왼쪽으로 도세요."],
+      ["길 찾기와 교통", "Está en la esquina.", "모퉁이에 있어요."],
+      ["길 찾기와 교통", "Está muy cerca.", "아주 가까워요."],
+      ["길 찾기와 교통", "¿Está lejos de aquí?", "여기서 멀어요?"],
+      ["길 찾기와 교통", "Estoy perdido.", "길을 잃었어요."],
+      ["길 찾기와 교통", "¿Puede mostrarme en el mapa?", "지도에서 보여 주시겠어요?"],
+      ["길 찾기와 교통", "¿Dónde está la parada de autobús?", "버스 정류장이 어디예요?"],
+      ["길 찾기와 교통", "¿Este autobús va al museo?", "이 버스는 박물관에 가요?"],
+      ["길 찾기와 교통", "Un billete para Madrid, por favor.", "마드리드행 표 한 장 주세요."],
+      ["길 찾기와 교통", "¿Ida y vuelta?", "왕복인가요?"],
+      ["길 찾기와 교통", "¿A qué hora sale el tren?", "기차는 몇 시에 출발해요?"],
+      ["길 찾기와 교통", "¿De qué andén sale?", "어느 승강장에서 출발해요?"],
+      ["길 찾기와 교통", "Necesito un taxi.", "택시가 필요해요."],
+      ["길 찾기와 교통", "Lléveme a esta dirección.", "이 주소로 가 주세요."],
+      ["길 찾기와 교통", "Pare aquí, por favor.", "여기서 세워 주세요."],
+      ["길 찾기와 교통", "¿Cuánto se tarda?", "얼마나 걸려요?"],
+      ["길 찾기와 교통", "Se tarda media hora.", "삼십 분 걸려요."],
+      ["길 찾기와 교통", "Hay mucho tráfico.", "차가 많이 막혀요."],
+      ["길 찾기와 교통", "Voy a pie.", "걸어서 가요."],
+      ["길 찾기와 교통", "¿Dónde puedo aparcar?", "어디에 주차할 수 있어요?"],
+      ["길 찾기와 교통", "Tengo que cambiar de línea.", "노선을 갈아타야 해요."],
+      ["쇼핑", "Solo estoy mirando.", "그냥 구경 중이에요."],
+      ["쇼핑", "¿Tiene una talla más grande?", "더 큰 사이즈 있어요?"],
+      ["쇼핑", "¿Tiene otro color?", "다른 색 있어요?"],
+      ["쇼핑", "¿Puedo probármelo?", "입어 봐도 돼요?"],
+      ["쇼핑", "¿Dónde está el probador?", "탈의실이 어디예요?"],
+      ["쇼핑", "Me queda bien.", "나한테 잘 맞아요."],
+      ["쇼핑", "Me queda pequeño.", "저한테 작아요."],
+      ["쇼핑", "Es demasiado caro.", "너무 비싸요."],
+      ["쇼핑", "¿Hay algún descuento?", "할인 있어요?"],
+      ["쇼핑", "Me lo llevo.", "이걸로 할게요."],
+      ["쇼핑", "¿Puedo pagar con tarjeta?", "카드로 결제돼요?"],
+      ["쇼핑", "Voy a pagar en efectivo.", "현금으로 낼게요."],
+      ["쇼핑", "¿Me da una bolsa?", "봉투 하나 주실래요?"],
+      ["쇼핑", "Necesito el recibo.", "영수증이 필요해요."],
+      ["쇼핑", "Quiero devolver esto.", "이거 반품하고 싶어요."],
+      ["쇼핑", "¿Puedo cambiarlo?", "교환할 수 있어요?"],
+      ["쇼핑", "¿A qué hora cierran?", "몇 시에 문 닫아요?"],
+      ["쇼핑", "¿Están abiertos los domingos?", "일요일에도 열어요?"],
+      ["쇼핑", "¿Dónde está la caja?", "계산대가 어디예요?"],
+      ["쇼핑", "Busco un regalo.", "선물을 찾고 있어요."],
+      ["쇼핑", "Es para mi madre.", "어머니께 드릴 거예요."],
+      ["쇼핑", "¿Me lo puede envolver?", "포장해 주실래요?"],
+      ["쇼핑", "Se ha agotado.", "품절됐어요."],
+      ["쇼핑", "¿Cuánto es en total?", "모두 얼마예요?"],
+      ["쇼핑", "Quédese con el cambio.", "거스름돈은 가지세요."],
+      ["식당과 카페", "Una mesa para dos, por favor.", "두 명 자리 부탁해요."],
+      ["식당과 카페", "Tengo una reserva.", "예약했어요."],
+      ["식당과 카페", "¿Me trae la carta?", "메뉴판 주시겠어요?"],
+      ["식당과 카페", "¿Qué me recomienda?", "뭘 추천하세요?"],
+      ["식당과 카페", "Quisiera pedir ahora.", "지금 주문할게요."],
+      ["식당과 카페", "Para mí, la sopa.", "저는 수프요."],
+      ["식당과 카페", "Un vaso de agua, por favor.", "물 한 잔 주세요."],
+      ["식당과 카페", "Sin azúcar, por favor.", "설탕 빼 주세요."],
+      ["식당과 카페", "No como carne.", "저는 고기를 안 먹어요."],
+      ["식당과 카페", "Tengo alergia a los mariscos.", "해산물 알레르기가 있어요."],
+      ["식당과 카페", "¿Esto pica mucho?", "이거 많이 매워요?"],
+      ["식당과 카페", "Está muy rico.", "아주 맛있어요."],
+      ["식당과 카페", "La comida está fría.", "음식이 식었어요."],
+      ["식당과 카페", "Esto no es lo que pedí.", "이건 제가 주문한 게 아니에요."],
+      ["식당과 카페", "¿Me trae una servilleta?", "냅킨 주실래요?"],
+      ["식당과 카페", "Para llevar, por favor.", "포장해 주세요."],
+      ["식당과 카페", "Para tomar aquí.", "여기서 먹을게요."],
+      ["식당과 카페", "Tengo mucha hambre.", "배가 많이 고파."],
+      ["식당과 카페", "Tengo sed.", "목말라."],
+      ["식당과 카페", "Estoy lleno.", "배불러."],
+      ["식당과 카페", "¡Buen provecho!", "맛있게 드세요!"],
+      ["식당과 카페", "¡Salud!", "건배!"],
+      ["식당과 카페", "Yo invito.", "내가 살게."],
+      ["식당과 카페", "Vamos a pagar por separado.", "따로 계산할게요."],
+      ["식당과 카페", "¿Está incluida la propina?", "팁이 포함돼 있어요?"],
+      ["숙소와 여행", "Quiero hacer el registro.", "체크인하고 싶어요."],
+      ["숙소와 여행", "¿A qué hora es la salida?", "체크아웃은 몇 시예요?"],
+      ["숙소와 여행", "¿Está incluido el desayuno?", "조식 포함이에요?"],
+      ["숙소와 여행", "¿Cuál es la contraseña del wifi?", "와이파이 비밀번호가 뭐예요?"],
+      ["숙소와 여행", "La llave no funciona.", "열쇠가 안 돼요."],
+      ["숙소와 여행", "No hay agua caliente.", "뜨거운 물이 안 나와요."],
+      ["숙소와 여행", "El aire acondicionado está roto.", "에어컨이 고장 났어요."],
+      ["숙소와 여행", "¿Puede darme otra toalla?", "수건 하나 더 주실래요?"],
+      ["숙소와 여행", "¿Puedo dejar mi maleta aquí?", "짐을 여기 맡겨도 돼요?"],
+      ["숙소와 여행", "Quisiera una habitación doble.", "이인실을 원해요."],
+      ["숙소와 여행", "Me quedo tres noches.", "삼 박 묵어요."],
+      ["숙소와 여행", "Aquí tiene mi pasaporte.", "여기 제 여권이요."],
+      ["숙소와 여행", "Estoy de vacaciones.", "휴가 중이에요."],
+      ["숙소와 여행", "Es mi primera vez aquí.", "여기는 처음이에요."],
+      ["숙소와 여행", "¿Puede sacarnos una foto?", "사진 좀 찍어 주실래요?"],
+      ["숙소와 여행", "¿Cuánto cuesta la entrada?", "입장료가 얼마예요?"],
+      ["숙소와 여행", "¿Hay visitas guiadas?", "가이드 투어가 있어요?"],
+      ["숙소와 여행", "¿Dónde está la oficina de turismo?", "관광 안내소가 어디예요?"],
+      ["숙소와 여행", "He perdido mi equipaje.", "짐을 잃어버렸어요."],
+      ["숙소와 여행", "Mi vuelo se ha retrasado.", "비행기가 지연됐어요."],
+      ["숙소와 여행", "¿Cuál es la puerta de embarque?", "탑승구가 어디예요?"],
+      ["숙소와 여행", "La vista es preciosa.", "경치가 정말 예뻐요."],
+      ["숙소와 여행", "Quiero alquilar un coche.", "차를 빌리고 싶어요."],
+      ["숙소와 여행", "¿Dónde puedo cambiar dinero?", "어디서 환전해요?"],
+      ["숙소와 여행", "Lo he pasado muy bien.", "정말 즐거웠어요."],
+      ["시간과 날씨", "¿Qué hora es?", "지금 몇 시야?"],
+      ["시간과 날씨", "Son las tres en punto.", "세 시 정각이야."],
+      ["시간과 날씨", "¿Qué día es hoy?", "오늘 무슨 요일이야?"],
+      ["시간과 날씨", "Hoy es sábado.", "오늘은 토요일이야."],
+      ["시간과 날씨", "Mañana tengo tiempo.", "내일은 시간이 있어."],
+      ["시간과 날씨", "Ayer estuve ocupado.", "어제는 바빴어."],
+      ["시간과 날씨", "La semana que viene.", "다음 주에."],
+      ["시간과 날씨", "El mes pasado.", "지난달에."],
+      ["시간과 날씨", "Llego un poco tarde.", "조금 늦어."],
+      ["시간과 날씨", "Todavía es temprano.", "아직 일러."],
+      ["시간과 날씨", "Date prisa.", "서둘러."],
+      ["시간과 날씨", "Espera un momento.", "잠깐 기다려."],
+      ["시간과 날씨", "¿Qué tiempo hace?", "날씨 어때?"],
+      ["시간과 날씨", "Hace buen tiempo.", "날씨가 좋아."],
+      ["시간과 날씨", "Hace mucho frío.", "아주 추워."],
+      ["시간과 날씨", "Está lloviendo.", "비가 오고 있어."],
+      ["시간과 날씨", "Está nevando.", "눈이 오고 있어."],
+      ["시간과 날씨", "Hace viento.", "바람이 불어."],
+      ["시간과 날씨", "Está nublado.", "흐려."],
+      ["시간과 날씨", "Lleva un paraguas.", "우산 챙겨."],
+      ["시간과 날씨", "Me encanta la primavera.", "나는 봄이 정말 좋아."],
+      ["시간과 날씨", "El verano es muy húmedo.", "여름은 아주 습해."],
+      ["시간과 날씨", "En otoño hace fresco.", "가을은 선선해."],
+      ["시간과 날씨", "El invierno ya llegó.", "벌써 겨울이 왔어."],
+      ["시간과 날씨", "¿Cuándo es tu cumpleaños?", "생일이 언제야?"],
+      ["일상생활", "Me levanto temprano.", "나는 일찍 일어나."],
+      ["일상생활", "Voy a ducharme.", "샤워할게."],
+      ["일상생활", "Estoy desayunando.", "아침 먹는 중이야."],
+      ["일상생활", "Me voy al trabajo.", "일하러 갈게."],
+      ["일상생활", "Ya estoy en casa.", "이제 집이야."],
+      ["일상생활", "Voy a preparar la cena.", "저녁 준비할게."],
+      ["일상생활", "Tengo que limpiar.", "청소해야 해."],
+      ["일상생활", "Voy a lavar la ropa.", "빨래할 거야."],
+      ["일상생활", "Me voy a dormir.", "자러 갈게."],
+      ["일상생활", "He dormido bien.", "잘 잤어."],
+      ["일상생활", "Estoy viendo la televisión.", "텔레비전 보고 있어."],
+      ["일상생활", "Me gusta leer.", "독서를 좋아해."],
+      ["일상생활", "Hago ejercicio por la mañana.", "아침에 운동해."],
+      ["일상생활", "Salgo a caminar.", "산책하러 나가."],
+      ["일상생활", "Toco la guitarra.", "기타를 쳐."],
+      ["일상생활", "Escucho música.", "음악을 들어."],
+      ["일상생활", "¿Qué haces este fin de semana?", "이번 주말에 뭐 해?"],
+      ["일상생활", "Voy a descansar.", "쉴 거야."],
+      ["일상생활", "¿Quieres ir al cine?", "영화 보러 갈래?"],
+      ["일상생활", "¿Quedamos a las siete?", "일곱 시에 만날까?"],
+      ["일상생활", "Me parece perfecto.", "아주 좋아."],
+      ["일상생활", "Hoy no puedo.", "오늘은 안 돼."],
+      ["일상생활", "Quizás otro día.", "다음에 하자."],
+      ["일상생활", "Llámame luego.", "나중에 전화해."],
+      ["일상생활", "Te mando un mensaje.", "메시지 보낼게."],
+      ["학교와 직장", "La clase empieza pronto.", "수업이 곧 시작해."],
+      ["학교와 직장", "Abran el libro, por favor.", "책을 펴 주세요."],
+      ["학교와 직장", "Escuchen con atención.", "잘 들으세요."],
+      ["학교와 직장", "Repitan después de mí.", "저를 따라 하세요."],
+      ["학교와 직장", "¿Alguna pregunta?", "질문 있나요?"],
+      ["학교와 직장", "Muy bien hecho.", "아주 잘했어요."],
+      ["학교와 직장", "Tengo que hacer la tarea.", "숙제를 해야 해."],
+      ["학교와 직장", "Mañana hay un examen.", "내일 시험이 있어."],
+      ["학교와 직장", "He aprobado el examen.", "시험에 합격했어."],
+      ["학교와 직장", "Estudio español cada día.", "매일 스페인어를 공부해."],
+      ["학교와 직장", "Tengo mucho trabajo.", "일이 많아."],
+      ["학교와 직장", "Estoy en una reunión.", "회의 중이야."],
+      ["학교와 직장", "¿Puedes enviarme el archivo?", "파일 보내 줄래?"],
+      ["학교와 직장", "Ya te lo he enviado.", "이미 보냈어."],
+      ["학교와 직장", "Lo termino hoy.", "오늘 끝낼게."],
+      ["학교와 직장", "Vamos a descansar un poco.", "잠깐 쉬자."],
+      ["학교와 직장", "¿Cuándo empiezan las vacaciones?", "방학은 언제 시작해?"],
+      ["학교와 직장", "Buen trabajo, equipo.", "다들 수고했어요."],
+      ["학교와 직장", "Necesito más tiempo.", "시간이 더 필요해."],
+      ["학교와 직장", "¿Me puedes prestar un bolígrafo?", "볼펜 좀 빌려줄래?"],
+      ["학교와 직장", "La impresora no funciona.", "프린터가 안 돼."],
+      ["학교와 직장", "Hoy salgo tarde.", "오늘은 늦게 퇴근해."],
+      ["학교와 직장", "Ha sido un día largo.", "긴 하루였어."],
+      ["학교와 직장", "Me jubilo pronto.", "곧 퇴직해."],
+      ["학교와 직장", "Disfruto enseñando.", "가르치는 게 즐거워."],
+      ["감정과 관계", "Estoy muy contento.", "정말 기뻐."],
+      ["감정과 관계", "Estoy un poco triste.", "조금 슬퍼."],
+      ["감정과 관계", "Estoy cansado.", "피곤해."],
+      ["감정과 관계", "Estoy nervioso.", "긴장돼."],
+      ["감정과 관계", "Estoy aburrido.", "심심해."],
+      ["감정과 관계", "¡Qué sorpresa!", "깜짝이야!"],
+      ["감정과 관계", "¡Qué bien!", "잘됐다!"],
+      ["감정과 관계", "¡Qué pena!", "아쉽다!"],
+      ["감정과 관계", "No te preocupes.", "걱정 마."],
+      ["감정과 관계", "Ánimo, tú puedes.", "힘내, 넌 할 수 있어."],
+      ["감정과 관계", "Felicidades.", "축하해."],
+      ["감정과 관계", "Feliz cumpleaños.", "생일 축하해."],
+      ["감정과 관계", "Muchas gracias por todo.", "여러모로 정말 고마워."],
+      ["감정과 관계", "De nada.", "천만에."],
+      ["감정과 관계", "Lo siento mucho.", "정말 미안해."],
+      ["감정과 관계", "Perdona el retraso.", "늦어서 미안해."],
+      ["감정과 관계", "No fue mi intención.", "일부러 그런 게 아니야."],
+      ["감정과 관계", "Te echo de menos.", "보고 싶어."],
+      ["감정과 관계", "Te quiero.", "사랑해."],
+      ["감정과 관계", "Estoy orgulloso de ti.", "네가 자랑스러워."],
+      ["감정과 관계", "Confío en ti.", "너를 믿어."],
+      ["감정과 관계", "Me has hecho reír.", "너 때문에 웃었어."],
+      ["감정과 관계", "Eres muy amable.", "정말 친절하구나."],
+      ["감정과 관계", "Déjame en paz.", "나 좀 내버려 둬."],
+      ["감정과 관계", "Todo saldrá bien.", "다 잘될 거야."],
+      ["건강과 긴급 상황", "No me siento bien.", "몸이 안 좋아."],
+      ["건강과 긴급 상황", "Me duele la cabeza.", "머리가 아파."],
+      ["건강과 긴급 상황", "Me duele el estómago.", "배가 아파."],
+      ["건강과 긴급 상황", "Me duele la garganta.", "목이 아파."],
+      ["건강과 긴급 상황", "Tengo fiebre.", "열이 나."],
+      ["건강과 긴급 상황", "Tengo tos.", "기침이 나."],
+      ["건강과 긴급 상황", "Estoy resfriado.", "감기에 걸렸어."],
+      ["건강과 긴급 상황", "Me he caído.", "넘어졌어."],
+      ["건강과 긴급 상황", "Me he cortado el dedo.", "손가락을 베었어."],
+      ["건강과 긴급 상황", "¿Dónde hay una farmacia?", "약국이 어디 있어요?"],
+      ["건강과 긴급 상황", "Necesito un médico.", "의사가 필요해요."],
+      ["건강과 긴급 상황", "Llame a una ambulancia.", "구급차를 불러 주세요."],
+      ["건강과 긴급 상황", "¡Ayuda!", "도와주세요!"],
+      ["건강과 긴급 상황", "¡Cuidado!", "조심해!"],
+      ["건강과 긴급 상황", "¡Fuego!", "불이야!"],
+      ["건강과 긴급 상황", "Llame a la policía.", "경찰을 불러 주세요."],
+      ["건강과 긴급 상황", "He perdido mi cartera.", "지갑을 잃어버렸어요."],
+      ["건강과 긴급 상황", "Me han robado el móvil.", "휴대폰을 도난당했어요."],
+      ["건강과 긴급 상황", "¿Dónde está el hospital?", "병원이 어디예요?"],
+      ["건강과 긴급 상황", "¿Cada cuánto tomo la medicina?", "약은 얼마나 자주 먹어요?"],
+      ["건강과 긴급 상황", "Necesito descansar.", "쉬어야 해."],
+      ["건강과 긴급 상황", "Ya me siento mejor.", "이제 나아졌어."],
+      ["건강과 긴급 상황", "Que te mejores pronto.", "빨리 나아."],
+      ["건강과 긴급 상황", "¿Tiene seguro de viaje?", "여행자 보험이 있나요?"],
+      ["건강과 긴급 상황", "Es una emergencia.", "긴급 상황이에요."]
+    ];
+
+    const sentences = [...baseSentences, ...extraTemplates, ...moreSentences].map(
+      ([cat, es, ko], i) => ({ id: i + 1, cat, es, ko })
+    );
+
+    let currentIndex = 0;
+    let session = null;
+    let micStream = null;
+    const nativeDur = {};
+    let userDur = null, wordScore = null;
+    let runId = 0;
+    let recordedUrl = null;
+
+    const esText = document.getElementById("esText");
+    const koText = document.getElementById("koText");
+    const categoryLabel = document.getElementById("categoryLabel");
+    const progressBadge = document.getElementById("progressBadge");
+    const feedbackBox = document.getElementById("feedbackBox");
+    const sentenceList = document.getElementById("sentenceList");
+    const audioPlayback = document.getElementById("audioPlayback");
+    const playRecBtn = document.getElementById("playRecBtn");
+    const rate05Btn = document.getElementById("rate05Btn");
+    const rate10Btn = document.getElementById("rate10Btn");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const recordBtn = document.getElementById("recordBtn");
+    const DEFAULT_FEEDBACK = feedbackBox.innerHTML;
+    const RECORD_LABEL = recordBtn.textContent;
+
+    function renderList() {
+      sentences.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "sentence-item";
+        div.innerHTML = `<span><strong>${item.id}.</strong> ${item.es} — <span style="color:#64748b;">${item.ko}</span></span><span class="badge">${item.cat}</span>`;
+        div.onclick = () => select(idx);
+        sentenceList.appendChild(div);
+      });
+    }
+
+    function select(idx) {
+      if (idx < 0 || idx >= sentences.length) return;
+      cancelSession();
+      resetSpeed();
+      if (window.speechSynthesis) speechSynthesis.cancel();
+      currentIndex = idx;
+      if (recordedUrl) URL.revokeObjectURL(recordedUrl);
+      recordedUrl = null;
+      audioPlayback.pause();
+      audioPlayback.removeAttribute("src");
+      audioPlayback.style.display = "none";
+      playRecBtn.disabled = true;
+      feedbackBox.innerHTML = DEFAULT_FEEDBACK;
+      updateUI();
+    }
+
+    function updateUI() {
+      const s = sentences[currentIndex];
+      esText.textContent = s.es;
+      koText.textContent = s.ko;
+      categoryLabel.textContent = s.cat;
+      progressBadge.textContent = `문장 ${s.id} / ${sentences.length}`;
+      prevBtn.disabled = currentIndex === 0;
+      nextBtn.disabled = currentIndex === sentences.length - 1;
+      [...sentenceList.children].forEach((el, i) => el.classList.toggle("selected", i === currentIndex));
+      const el = sentenceList.children[currentIndex];
+      const top = el.offsetTop - sentenceList.offsetTop;
+      if (top < sentenceList.scrollTop || top + el.offsetHeight > sentenceList.scrollTop + sentenceList.clientHeight) {
+        sentenceList.scrollTop = top;
+      }
+    }
+
+    function speakSpanish(rate) {
+      rate05Btn.classList.toggle("active-rate", rate === 0.5);
+      rate10Btn.classList.toggle("active-rate", rate === 1.0);
+      if (!window.speechSynthesis) {
+        feedbackBox.textContent = "이 브라우저는 음성 듣기를 지원하지 않습니다.";
+        return;
+      }
+      speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(sentences[currentIndex].es);
+      utter.lang = "es-ES";
+      utter.rate = rate;
+      if (!voiceSelect.value) loadVoices();
+      const voice = esVoices().find(v => v.voiceURI === voiceSelect.value);
+      if (voice) { utter.voice = voice; utter.lang = voice.lang.replace("_", "-"); }
+      if (rate === 1.0) {
+        const idx = currentIndex;
+        let start = 0;
+        utter.onstart = () => { start = performance.now(); };
+        utter.onend = () => {
+          const sec = (performance.now() - start) / 1000;
+          if (start && sec > 0.3) { nativeDur[idx] = sec; showSpeed(); }
+        };
+      }
+      speechSynthesis.speak(utter);
+    }
+
+    const voiceSelect = document.getElementById("voiceSelect");
+    const esVoices = () => window.speechSynthesis
+      ? speechSynthesis.getVoices().filter(v => /^es([-_]|$)/i.test(v.lang)) : [];
+
+    function loadVoices() {
+      const list = esVoices();
+      const rank = v => (/es[-_]ES/i.test(v.lang) ? 2 : 0) + (/natural|google|premium|enhanced/i.test(v.name) ? 1 : 0);
+      list.sort((a, b) => rank(b) - rank(a));
+      const prev = voiceSelect.value;
+      voiceSelect.replaceChildren(...list.map(v => new Option(`${v.name} (${v.lang})`, v.voiceURI)));
+      if (list.some(v => v.voiceURI === prev)) voiceSelect.value = prev;
+      if (!list.length) voiceSelect.add(new Option("스페인어 음성 없음", ""));
+      document.getElementById("voiceInfo").textContent = list.length
+        ? `스페인어 음성 ${list.length}개를 찾았습니다.`
+        : "이 브라우저에서 스페인어 음성을 찾지 못했습니다.";
+    }
+    if (window.speechSynthesis) speechSynthesis.addEventListener("voiceschanged", loadVoices);
+    loadVoices();
+    voiceSelect.onchange = () => {
+      Object.keys(nativeDur).forEach(k => delete nativeDur[k]);
+      speakSpanish(1.0);
+    };
+
+    function resetSpeed() {
+      userDur = wordScore = null;
+      document.getElementById("speedBox").style.display = "none";
+    }
+
+    // 녹음에서 앞뒤 무음을 뺀 말한 시간(초)
+    async function speechSeconds(blob) {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      try {
+        const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+        const data = buf.getChannelData(0), size = Math.floor(buf.sampleRate * 0.02), rms = [];
+        for (let i = 0; i + size <= data.length; i += size) {
+          let sum = 0;
+          for (let k = i; k < i + size; k++) sum += data[k] * data[k];
+          rms.push(Math.sqrt(sum / size));
+        }
+        const limit = Math.max(0.01, rms.reduce((m, v) => Math.max(m, v), 0) * 0.1);
+        const first = rms.findIndex(v => v > limit);
+        if (first < 0) return 0;
+        let last = rms.length - 1;
+        while (rms[last] <= limit) last--;
+        return (last - first + 1) * 0.02;
+      } finally {
+        ctx.close();
+      }
+    }
+
+    function showSpeed() {
+      if (userDur === null) return;
+      const box = document.getElementById("speedBox");
+      box.style.display = "block";
+      if (userDur < 0.2) {
+        box.textContent = "말소리가 너무 작아 속도를 잴 수 없습니다.";
+        return;
+      }
+      const es = sentences[currentIndex].es;
+      const measured = nativeDur[currentIndex];
+      const syllables = (es.toLowerCase().match(/[aeiouáéíóúü]+/g) || []).length;
+      const ref = measured || syllables / 5.5 + 0.2;
+      const ratio = ref / userDur; // 1보다 크면 기준보다 빠름
+      const speedScore = Math.round(Math.min(ratio, 1 / ratio) * 100);
+      const tip = ratio < 0.8 ? "기준보다 느려요. 단어를 이어서 말해 보세요."
+        : ratio > 1.2 ? "기준보다 빨라요. 모음을 또박또박 발음해 보세요."
+        : "기준과 비슷한 속도예요.";
+      const sync = wordScore === null ? null : Math.round(wordScore * 0.7 + speedScore * 0.3);
+      box.innerHTML = `
+        <strong>싱크로율: ${sync === null ? "음성 인식 결과가 있어야 계산됩니다" : sync + "%"}</strong><br/>
+        • 내 말한 시간: ${userDur.toFixed(1)}초 / 기준: ${ref.toFixed(1)}초 (${measured ? "원어민 음성 측정" : "음절 수로 추정 · 정배속 듣기를 끝까지 들으면 측정값 사용"})<br/>
+        • 말하기 속도: 기준의 ${Math.round(ratio * 100)}% — ${tip}<br/>
+        • 계산: 단어 일치도 70% + 속도 유사도(${speedScore}%) 30%`;
+    }
+
+    function toWords(str) {
+      return str.normalize("NFC").toLowerCase()
+        .replace(/\b10\b/g, "diez")
+        .replace(/[^\p{L}\p{N}\s]/gu, " ")
+        .split(/\s+/).filter(Boolean);
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    }
+
+    function evaluatePronunciation(recognized, target) {
+      const targetWords = toWords(target);
+      const remaining = toWords(recognized);
+      const missing = targetWords.filter(w => {
+        const i = remaining.indexOf(w);
+        if (i === -1) return true;
+        remaining.splice(i, 1);
+        return false;
+      });
+      const score = Math.round(((targetWords.length - missing.length) / targetWords.length) * 100);
+      wordScore = score;
+      showSpeed();
+      feedbackBox.innerHTML = `
+        <strong>발음 피드백 (단어 일치도: ${score}%)</strong><br/>
+        • 인식된 말: <em>"${escapeHtml(recognized)}"</em><br/>
+        • 목표 문장: <strong>"${target}"</strong><br/>
+        • 점검 포인트: ${missing.length === 0
+          ? "모든 단어가 인식되었습니다!"
+          : `다음 단어를 다시 연습해 보세요: <strong>${missing.join(", ")}</strong>`}`;
+    }
+
+    function stopSession() {
+      if (!session) return;
+      const cur = session;
+      clearTimeout(cur.timer);
+      try { cur.recognition && cur.recognition.stop(); } catch (_) {}
+      if (cur.recorder.state !== "inactive") cur.recorder.stop();
+      session = null;
+      recordBtn.textContent = RECORD_LABEL;
+    }
+
+    function cancelSession() {
+      runId++;
+      if (session && session.recognition) session.recognition.abort();
+      stopSession();
+      recordBtn.textContent = RECORD_LABEL;
+    }
+
+    async function startSession() {
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+        feedbackBox.textContent = "녹음을 사용할 수 없습니다. 최신 브라우저에서 https 또는 localhost 주소로 열어 주세요.";
+        return;
+      }
+      const id = ++runId;
+      resetSpeed();
+      const target = sentences[currentIndex].es;
+      recordBtn.disabled = true;
+      let stream;
+      try {
+        if (!micStream || !micStream.getAudioTracks().some(t => t.readyState === "live")) {
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
+        stream = micStream;
+        if (id !== runId) return;
+        if (window.speechSynthesis) speechSynthesis.cancel();
+        audioPlayback.pause();
+
+        const chunks = [];
+        const recorder = new MediaRecorder(stream);
+        recorder.ondataavailable = e => chunks.push(e.data);
+        recorder.onstop = () => {
+          if (id !== runId) return;
+          if (recordedUrl) URL.revokeObjectURL(recordedUrl);
+          const blob = new Blob(chunks, { type: recorder.mimeType });
+          recordedUrl = URL.createObjectURL(blob);
+          speechSeconds(blob).then(sec => {
+            if (id !== runId) return;
+            userDur = sec;
+            showSpeed();
+          }).catch(() => {});
+          audioPlayback.src = recordedUrl;
+          audioPlayback.style.display = "block";
+          playRecBtn.disabled = false;
+        };
+        recorder.start();
+        session = { stream, recorder, recognition: null, timer: setTimeout(stopSession, 8000) };
+        recordBtn.textContent = "⏹ 녹음 중지";
+        feedbackBox.textContent = "녹음 중입니다. 다 읽으면 [녹음 중지]를 누르세요. (최대 8초)";
+
+        const SR = isAndroid ? null : window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          feedbackBox.textContent += isAndroid ? " 단어 확인은 녹음 후 [발음 평가]를 누르세요." : " 이 브라우저는 음성 인식을 지원하지 않아 녹음 비교만 가능합니다.";
+          return;
+        }
+        try {
+          const recognition = new SR();
+          recognition.lang = "es-ES";
+          recognition.interimResults = false;
+          let done = false;
+          recognition.onresult = e => {
+            if (id !== runId) return;
+            done = true;
+            evaluatePronunciation(e.results[0][0].transcript, target);
+          };
+          recognition.onerror = e => {
+            if (id !== runId) return;
+            done = true;
+            feedbackBox.textContent = `음성 인식 실패 (${e.error}). 녹음은 재생해서 비교할 수 있습니다.`;
+          };
+          recognition.onend = () => {
+            if (id !== runId) return;
+            if (!done) feedbackBox.textContent = "말소리를 인식하지 못했습니다. 다시 녹음해 보세요.";
+            stopSession();
+          };
+          session.recognition = recognition;
+          recognition.start();
+        } catch (_) {
+          feedbackBox.textContent = "음성 인식을 시작할 수 없어 녹음만 진행합니다.";
+        }
+      } catch (err) {
+        feedbackBox.textContent = err.name === "NotAllowedError"
+          ? "마이크 권한이 필요합니다. 브라우저 설정에서 허용해 주세요."
+          : `녹음을 시작할 수 없습니다 (${err.name}).`;
+      } finally {
+        recordBtn.disabled = false;
+      }
+    }
+
+    rate05Btn.onclick = () => speakSpanish(0.5);
+    rate10Btn.onclick = () => speakSpanish(1.0);
+    prevBtn.onclick = () => select(currentIndex - 1);
+    nextBtn.onclick = () => select(currentIndex + 1);
+    recordBtn.onclick = () => session ? stopSession() : startSession();
+    playRecBtn.onclick = () => {
+      if (!recordedUrl) return;
+      audioPlayback.currentTime = 0;
+      audioPlayback.play().catch(() => {});
+    };
+
+    window.addEventListener("pagehide", () => {
+      cancelSession();
+      micStream?.getTracks().forEach(t => t.stop());
+      micStream = null;
+    });
+
+    // 안드로이드: 녹음과 음성 인식이 마이크를 동시에 쓰지 못해 분리
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    const evalBtn = document.getElementById("evalBtn");
+    function evaluateOnly() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { feedbackBox.textContent = "이 브라우저는 음성 인식을 지원하지 않습니다."; return; }
+      stopSession();
+      micStream?.getTracks().forEach(t => t.stop());
+      micStream = null;
+      if (window.speechSynthesis) speechSynthesis.cancel();
+      audioPlayback.pause();
+      const target = sentences[currentIndex].es, idx = currentIndex;
+      const rec = new SR();
+      rec.lang = "es-ES";
+      let done = false;
+      rec.onresult = e => {
+        done = true;
+        if (idx === currentIndex) evaluatePronunciation(e.results[0][0].transcript, target);
+      };
+      rec.onerror = e => {
+        done = true;
+        feedbackBox.textContent = `음성 인식 실패 (${e.error})`;
+      };
+      rec.onend = () => {
+        evalBtn.disabled = recordBtn.disabled = false;
+        if (!done) feedbackBox.textContent = "말소리를 인식하지 못했습니다. [발음 평가]를 다시 눌러 주세요.";
+      };
+      evalBtn.disabled = recordBtn.disabled = true;
+      feedbackBox.textContent = "지금 문장을 읽어 주세요.";
+      try { rec.start(); }
+      catch (_) { rec.onend(); }
+    }
+    if (isAndroid) {
+      evalBtn.style.display = "";
+      evalBtn.onclick = evaluateOnly;
+    }
+
+    renderList();
+    updateUI();
+  </script>
+</body>
+</html>
